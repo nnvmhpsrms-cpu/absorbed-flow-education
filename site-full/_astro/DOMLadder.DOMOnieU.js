@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime.DK-X9XDJ.js";import{i as t,n,t as r}from"./ReplayPlayer.DkeMRIoM.js";var i=e();function a({scenario:e,rows:t=27,view:a=`dom`}){return(0,i.jsx)(n,{scenario:e,rows:t,views:r,view:a})}export{t as clockAt,a as default};

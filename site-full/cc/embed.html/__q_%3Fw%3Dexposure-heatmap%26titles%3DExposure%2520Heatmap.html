@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- Embeds one real widget (compiled app in /cc/build) fed by the in-page demo backend. -->
+<html lang="en" class="dark" data-theme="dark" data-content-layout="full-width" data-navbar-style="sticky" data-theme-id="dark"><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; worker-src 'self' blob:"/>
+<meta name="robots" content="noindex"/>
+<meta name="csrf-token" content="demo"/>
+<title>Widget demo</title>
+<style id="app-theme-vars">.dashboard-root {
+  --background: #0a0a0a;
+  --foreground: #fafafa;
+  --card: #171717;
+  --card-foreground: #fafafa;
+  --popover: #171717;
+  --popover-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #0a0a0a;
+  --secondary: #262626;
+  --secondary-foreground: #fafafa;
+  --muted: #262626;
+  --muted-foreground: #a1a1aa;
+  --accent: #262626;
+  --accent-foreground: #fafafa;
+  --destructive: #ef4444;
+  --destructive-foreground: #fafafa;
+  --border: rgba(255, 255, 255, 0.10);
+  --input: rgba(255, 255, 255, 0.15);
+  --ring: #737373;
+  --chart-1: #fafafa;
+  --chart-2: #a1a1aa;
+  --chart-3: #52525b;
+  --chart-4: #22c55e;
+  --chart-5: #ef4444;
+  --sidebar: #0a0a0a;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #fafafa;
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-accent: #262626;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: #737373;
+  --dv-accent: #fafafa;
+  --dv-accent-soft: #d4d4d8;
+  --dv-accent-subtle: rgba(250, 250, 250, 0.08);
+  --dv-accent-glow: rgba(250, 250, 250, 0.14);
+  --dv-bar-positive: #22c55e;
+  --dv-bar-negative: #ef4444;
+  --dv-zeroline: #a1a1aa;
+  --dv-accent-gradient: linear-gradient(135deg, #fafafa 0%, #d4d4d8 100%);
+  --dv-quick-create-text: #0a0a0a;
+  --dv-grid-dot: rgba(255, 255, 255, 0.08);
+  --dv-panel-shadow: 0 2px 12px rgba(0, 0, 0, 0.4), 0 0 1px rgba(255, 255, 255, 0.08);
+  --dv-badge-up-bg: rgba(34, 197, 94, 0.14);
+  --dv-badge-up-text: #4ade80;
+  --dv-badge-down-bg: rgba(239, 68, 68, 0.14);
+  --dv-badge-down-text: #f87171;
+  --dv-tab-hover: #262626;
+  --dv-card-bg: #171717;
+  --dv-card-border: #262626;
+}
+html.dark .dashboard-root {
+  --background: #0a0a0a;
+  --foreground: #fafafa;
+  --card: #171717;
+  --card-foreground: #fafafa;
+  --popover: #171717;
+  --popover-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #0a0a0a;
+  --secondary: #262626;
+  --secondary-foreground: #fafafa;
+  --muted: #262626;
+  --muted-foreground: #a1a1aa;
+  --accent: #262626;
+  --accent-foreground: #fafafa;
+  --destructive: #ef4444;
+  --destructive-foreground: #fafafa;
+  --border: rgba(255, 255, 255, 0.10);
+  --input: rgba(255, 255, 255, 0.15);
+  --ring: #737373;
+  --chart-1: #fafafa;
+  --chart-2: #a1a1aa;
+  --chart-3: #52525b;
+  --chart-4: #22c55e;
+  --chart-5: #ef4444;
+  --sidebar: #0a0a0a;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #fafafa;
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-accent: #262626;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: #737373;
+  --dv-accent: #fafafa;
+  --dv-accent-soft: #d4d4d8;
+  --dv-accent-subtle: rgba(250, 250, 250, 0.08);
+  --dv-accent-glow: rgba(250, 250, 250, 0.14);
+  --dv-bar-positive: #22c55e;
+  --dv-bar-negative: #ef4444;
+  --dv-zeroline: #a1a1aa;
+  --dv-accent-gradient: linear-gradient(135deg, #fafafa 0%, #d4d4d8 100%);
+  --dv-quick-create-text: #0a0a0a;
+  --dv-grid-dot: rgba(255, 255, 255, 0.08);
+  --dv-panel-shadow: 0 2px 12px rgba(0, 0, 0, 0.4), 0 0 1px rgba(255, 255, 255, 0.08);
+  --dv-badge-up-bg: rgba(34, 197, 94, 0.14);
+  --dv-badge-up-text: #4ade80;
+  --dv-badge-down-bg: rgba(239, 68, 68, 0.14);
+  --dv-badge-down-text: #f87171;
+  --dv-tab-hover: #262626;
+  --dv-card-bg: #171717;
+  --dv-card-border: #262626;
+}</style>
+<link rel="stylesheet" href="/cc/build/assets/app-L1nL-Qpj.css"/>
+<link rel="stylesheet" href="/cc/embed.css"/>
+<script src="/cc/embed-boot.js"></script>
+<script type="module" src="/cc/demo-backend.mjs"></script>
+<script type="module" src="/cc/demo-data.mjs"></script>
+<script type="module" src="/cc/build/assets/app-BkHbAK5K.js"></script>
+</head><body></body></html>

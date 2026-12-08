@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>absorbed · Absorbed Flow Education</title>
+<link rel="icon" type="image/png" href="/brand/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Inter:wght@600&family=DM+Serif+Display:ital@1&family=Fraunces:opsz,wght@9..144,500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #fff; overflow: hidden; }
+  body { font-family: "DM Sans", system-ui, sans-serif; color: #111; -webkit-font-smoothing: antialiased; }
+
+  /* ---------- Intro ---------- */
+  #intro { position: fixed; inset: 0; background: #fff; z-index: 10; pointer-events: none; }
+  #stage { position: absolute; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+
+  /* Welcome text, sits on the middle pane */
+  #welcome {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    white-space: nowrap; z-index: 2;
+  }
+  #welcome .greet {
+    display: block; font-family: "DM Serif Display", Georgia, serif; font-style: italic;
+    font-size: 22px; color: #3a5bd9; margin-bottom: 2px; opacity: 0;
+  }
+  #welcome .name {
+    display: block; font-weight: 700; font-size: 50px; letter-spacing: -0.045em; line-height: 1; opacity: 0;
+  }
+
+  /* Counter (same placement and type as the reference) */
+  #counter {
+    position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); z-index: 2;
+    font-family: "Fraunces", Georgia, serif;
+    font-size: 15px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+    color: #111; opacity: 0;
+  }
+
+  /* Study / Journal buttons, tracked onto the side panes */
+  #choices { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  .choice {
+    position: absolute; left: 50%; top: 50%; padding: 0 0 9%; border: 0; border-radius: 16px;
+    background: transparent; color: #111; font: inherit; cursor: pointer;
+    display: flex; align-items: flex-end; justify-content: center;
+    opacity: 0; visibility: hidden; -webkit-tap-highlight-color: transparent;
+  }
+  #intro.live .choice { pointer-events: auto; }
+  .choice:focus { outline: none; }
+  .choice:focus-visible { outline: 2px solid #3a5bd9; outline-offset: 3px; }
+  /* wordmark style (like LiquidJournal's): tight grotesk, blue fading to pale toward the bottom */
+  .wordmark {
+    font-family: "Inter", "Helvetica Neue", Arial, sans-serif; font-weight: 600; letter-spacing: -0.045em; line-height: 1.15;
+    background: linear-gradient(172deg, #3f63e0 0%, #5f82f3 40%, #8ea6f8 75%, #b4c5fb 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    padding-bottom: 0.08em;   /* room for the descenders inside the gradient */
+  }
+  /* tall caps label standing on the bottom of its pane: sized to the pane's width in tick(),
+     then stretched upward (--sy) from the bottom edge */
+  /* spacing is a fraction of the pane's own width (--pw, set every frame); plain % would use the screen width */
+  .choice { padding: 0 0 calc(var(--pw, 200px) * 0.035); }   /* labels stand right on the bottom of the pane */
+  .choice .label {
+    display: inline-block; white-space: nowrap; line-height: 0.74; padding-bottom: 0;
+    font-size: var(--fs, 20px); letter-spacing: -0.03em; font-weight: 700;
+    transform: scaleY(var(--sy, 1)); transform-origin: 50% 100%;
+    /* fades out toward the bottom of the pane */
+    -webkit-mask-image: linear-gradient(to top, transparent 0%, rgba(0,0,0,0.25) 12%, #000 45%);
+            mask-image: linear-gradient(to top, transparent 0%, rgba(0,0,0,0.25) 12%, #000 45%);
+    transition: filter .35s;
+  }
+  .choice:hover .label, .choice:focus-visible .label { filter: brightness(1.12) saturate(1.15); }
+  .choice .label .pre { display: none; }
+
+  /* ----- label style options (pick one; set by LABEL_STYLE / ?label=) ----- */
+  /* b: clean caps, normal proportions, on the bottom */
+  [data-label="b"] .choice { padding-bottom: calc(var(--pw, 200px) * 0.08); }
+  [data-label="b"] .choice .label { -webkit-mask-image: none; mask-image: none; line-height: 0.8; }
+  /* c: vertical spine running up the pane */
+  [data-label="c"] .choice .label {
+    position: absolute; left: 22%; top: 50%; line-height: 0.8;
+    transform: translate(-50%, -50%) rotate(-90deg);
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 30%); mask-image: linear-gradient(to right, transparent 0%, #000 30%);
+  }
+  [data-label="c"] .choice[data-go="journal"] .label { left: 78%; }   /* mirrored: on the outer edge */
+  /* d: small serif "Flow" over bold caps, bottom left */
+  [data-label="d"] .choice { justify-content: flex-start; padding: 0 0 calc(var(--pw, 200px) * 0.1) calc(var(--pw, 200px) * 0.1); }
+  [data-label="d"] .choice .label { -webkit-mask-image: none; mask-image: none; line-height: 0.86; text-align: left; }
+  [data-label="d"] .choice .label .pre {
+    display: block; font-family: "DM Serif Display", Georgia, serif; font-style: italic; font-weight: 400;
+    font-size: 0.42em; letter-spacing: 0; color: #3a5bd9; margin: 0 0 0.12em 0.04em;
+  }
+  [data-label="d"] .choice .label .word { display: block; }
+  /* e: stretched caps hanging from the top, fading downward */
+  [data-label="e"] .choice { align-items: flex-start; padding: calc(var(--pw, 200px) * 0.035) 0 0; }
+  [data-label="e"] .choice .label {
+    transform-origin: 50% 0;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.25) 12%, #000 45%);
+            mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.25) 12%, #000 45%);
+  }
+  /* f: outlined caps, stretched, centred in the glass */
+  [data-label="f"] .choice { align-items: center; padding: 0; }
+  [data-label="f"] .choice .label { transform-origin: 50% 50%; -webkit-mask-image: none; mask-image: none; }
+  [data-label="f"] .choice .label .word { background: none; color: #f6f8ff; -webkit-text-stroke: 2.2px #4a6ee6; paint-order: stroke fill; }
+  /* g (4 + 6): small serif "Flow" over outlined, stretched caps, bottom left */
+  [data-label="g"] .choice { justify-content: flex-start; padding: 0 0 calc(var(--pw, 200px) * 0.1) calc(var(--pw, 200px) * 0.1); }
+  [data-label="g"] .choice .label { transform: none; -webkit-mask-image: none; mask-image: none; line-height: 0.74; text-align: left; }
+  [data-label="g"] .choice .label .pre {
+    display: block; font-family: "DM Serif Display", Georgia, serif; font-style: italic; font-weight: 400;
+    font-size: 0.42em; letter-spacing: 0; line-height: 1; color: #3a5bd9; margin: 0 0 0.2em 0.04em;
+  }
+  [data-label="g"] .choice .label .word {
+    /* outline: a doubled stroke painted under a glass-white fill, which also hides the
+       font's overlapping inner shapes (the stray lines in R, A, J) */
+    display: block; background: none; color: #f6f8ff; -webkit-text-stroke: 2.4px #4a6ee6; paint-order: stroke fill;
+    letter-spacing: 0.01em;   /* outlines mustn't cross where letters touch */
+    transform: scaleY(var(--sy, 1)); transform-origin: 0 100%;
+    /* make room above for the stretch, so "Flow" sits on top of the tall letters */
+    margin-top: calc(var(--fs, 20px) * 0.95 * (var(--sy, 1) - 1) + var(--fs, 20px) * 0.14);
+  }
+  /* h: same type as the welcome ("Welcome to," over "absorbed"), centred, both labels one size */
+  [data-label="h"] .choice { align-items: center; justify-content: center; padding: 0; }
+  [data-label="h"] .choice .label { transform: none; -webkit-mask-image: none; mask-image: none; line-height: 1; text-align: left; transition: opacity .35s; }
+  [data-label="h"] .choice:hover .label, [data-label="h"] .choice:focus-visible .label { filter: none; }
+  [data-label="h"] .choice .label .pre {
+    display: block; font-family: "DM Serif Display", Georgia, serif; font-style: italic; font-weight: 400;
+    font-size: 0.44em; letter-spacing: 0; line-height: 1.15; color: #3a5bd9; margin-bottom: 0.04em;
+  }
+  [data-label="h"] .choice .label .word {
+    display: block; position: relative; font-family: "DM Sans", system-ui, sans-serif; font-weight: 700;
+    letter-spacing: -0.045em; line-height: 1; padding-bottom: 0.06em;
+    background: none; color: #111;
+  }
+  /* hover: a blue copy of the word on top, revealed by a wave that sweeps in from the side the
+     cursor came from (the mask, --wave, is redrawn by the label-wave code while it moves) */
+  [data-label="h"] .choice .label .word::after {
+    content: attr(data-text); position: absolute; inset: 0; padding-bottom: inherit; color: #3a5bd9;
+    -webkit-mask-image: var(--wave, linear-gradient(transparent, transparent)); mask-image: var(--wave, linear-gradient(transparent, transparent));
+    -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+    pointer-events: none;
+  }
+
+  /* ---------- The pages behind the menu (placeholders for now) ---------- */
+  #site {
+    position: fixed; inset: 0; display: grid; place-items: center; background: #fff;
+    opacity: 0; pointer-events: none; text-align: center;
+  }
+  #site.on { pointer-events: auto; }
+  #site .greet { font-family: "DM Serif Display", Georgia, serif; font-style: italic; font-size: 22px; color: #3a5bd9; }
+  #site h1 { font-weight: 700; font-size: 50px; letter-spacing: -0.045em; line-height: 1; }
+  #site .note { font-size: 14px; color: #9a9ca3; margin-top: 14px; }
+  #site .row { display: flex; gap: 12px; justify-content: center; margin-top: 28px; }
+  #site .pill {
+    font: 600 15px "DM Sans", sans-serif; color: #111; background: #f4f5f7;
+    border: 1px solid #e6e8ec; border-radius: 999px; padding: 10px 22px; cursor: pointer;
+  }
+  #site .pill:hover { background: #eceef2; }
+  #site[data-view="menu"] #page, #site[data-view="page"] #plain-menu { display: none; }
+
+  #replay {
+    position: fixed; right: 20px; bottom: 20px; z-index: 20;
+    font: 500 12px "DM Sans", sans-serif; color: #6b6e76; background: #f4f5f7;
+    border: 1px solid #e6e8ec; border-radius: 999px; padding: 7px 14px; cursor: pointer;
+    opacity: 0; pointer-events: none; transition: opacity .4s;
+  }
+  #replay.on { opacity: 1; pointer-events: auto; }
+  #replay { display: none !important; }   /* testing aid only: hidden on the live site */
+</style>
+<style>
+  /* safety net: show the site if the intro can't start */
+  .no-intro #intro { display: none !important; }
+  .no-intro #site { opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; }
+</style>
+<noscript><style>#intro { display: none; } #site { opacity: 1; pointer-events: auto; }</style></noscript>
+<script>
+  // If the intro hasn't started within 4 seconds (a file failed to load, very slow network,
+  // blocked by a network filter), skip it and show the site instead of a blank white page.
+  setTimeout(function () {
+    if (!window.__absorbedIntroReady) document.documentElement.classList.add("no-intro");
+  }, 4000);
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/menu/vendor/three.module.js",
+    "gsap": "/menu/vendor/gsap.js"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="intro">
+  <div id="stage"></div>
+  <div id="welcome">
+    <span class="greet">Welcome to,</span>
+    <span class="name">absorbed</span>
+  </div>
+  <div id="counter"><time id="today"></time></div>
+  <div id="choices">
+    <button class="choice" type="button" data-go="study"><span class="label"><span class="pre">Flow</span><span class="word wordmark">FLOWSTUDY.</span></span></button>
+    <button class="choice" type="button" data-go="journal"><span class="label"><span class="pre">Flow</span><span class="word wordmark">FLOWJOURNAL.</span></span></button>
+  </div>
+</div>
+
+<main id="site" data-view="menu">
+  <!-- plain menu: shown only if the 3D menu can't run (no WebGL, blocked files, no JavaScript) -->
+  <div id="plain-menu">
+    <p class="greet">Welcome to,</p>
+    <h1>absorbed</h1>
+    <div class="row">
+      <button class="pill" type="button" data-go="study">FLOWSTUDY.</button>
+      <button class="pill" type="button" data-go="journal">FLOWJOURNAL.</button>
+    </div>
+  </div>
+  <!-- the page you picked (placeholder until we build Study and Journal) -->
+  <section id="page">
+    <p class="greet">absorbed</p>
+    <h1 id="page-title" class="wordmark">FLOWSTUDY.</h1>
+    <p class="note" id="page-note">The FLOWSTUDY. page goes here</p>
+    <div class="row"><button class="pill" type="button" id="back">&larr; Back</button></div>
+  </section>
+</main>
+
+<button id="replay" type="button">Replay intro</button>
+
+<script type="module">
+/*
+  Intro animation adapted from Componentry's Liquid Glass Carousel
+  (https://componentry.dev/docs/components/liquid-glass-carousel).
+  Kept: the rise-and-grow entry and the WebGL liquid-glass lens shader.
+  Removed: drag, wheel, click, hover cursor, focus mode, snapping, keyboard.
+  Changed: photos are replaced with plain glass panes.
+  Added: welcome text, camera push into the middle pane, hand-off to the site.
+*/
+import * as THREE from "three";
+import { gsap } from "gsap";
+
+// the libraries loaded, so the safety net can stand down (unless it already fired)
+const introBlocked = document.documentElement.classList.contains("no-intro");
+window.__absorbedIntroReady = true;
+
+// ---------- Settings (lens + entry values are the reference's own) ----------
+const LENS = {
+  sizeX: 0.565, sizeY: 1, posX: 0.5, posY: 0.5, rotation: 65,
+  zoom: 0, dispersion: 0,   // reference uses 11 (rainbow split at the lens edge)
+  blur: 0, glow: 4.2, whiteGlow: 0.24, novaSize: 12,
+  blueRing: 6, ringRadius: 0.49, ringWidth: 0.014,
+  shimmer: true, shimmerFreq: 12, shimmerSpeed: 3.5, shimmerDepth: 0.12,
+  rimStart: 0.578, rimTangential: 0.6, rimInward: 0, rimFreq1: 2, rimFreq2: 1,
+  blueColor: "#009dff", rimLine: 1.4, rimLinePos: 0.488, rimLineWidth: 0.003,
+  samples: 2,          // reference uses 16 for its rainbow split; with dispersion off, 2 looks identical and is much cheaper
+};
+const ENTRY = {
+  delay: 0.5, startH: 125,  // starting pane height in px (reference uses 80)
+  riseDuration: 1.0, stagger: 0.07, riseEase: "power3.out",
+  fromBelow: 0.9, growDelay: 0.25, growDuration: 2.15, growEase: "expo.inOut",
+  growStagger: 0.085, lensBloom: 1.4, lensBloomEase: "power2.inOut",
+};
+const SEQ = {
+  welcomeHold: 1.2,   // how long "Welcome to, absorbed" holds before the camera pulls back to the menu
+  pushDur: 2.6,       // the dive into a pane: pull-back, crest, plunge, run-out (shape is in MOVE)
+  siteFade: 0.8,      // the page fades in over the white
+};
+// the members' menu: Study (left pane), welcome (middle), Journal (right pane)
+const MENU = {
+  pull: 1.9, pullEase: "power3.inOut", // camera eases back until all three panes fit
+  maxZoom: 0.9,       // pulls back at least this far, even on big screens
+  room: 1.12,         // breathing room around the three panes
+  lean: 0.1,          // how far the camera follows the mouse (fraction of one pane step)
+  hoverLean: 0.2,     // how far it leans toward a hovered pane
+  follow: 3.2,        // how quickly the camera catches up (higher = snappier)
+  hoverPuff: 0.35,    // the hovered pane swells a touch
+  dim: 0.5,           // the outer panes fade back so the three choices stand out
+  lensGrow: 1.25,     // the lens widens so its rim sits outside the buttons
+  jellyNorm: 4,       // how much the pull-back squeezes the glass (higher = less)
+  turn: 0.32,         // Study / Journal angle in toward the middle (radians, ~18°)
+  outerTurn: 0.55,    // the faded outer panes curve in further, like a curved wall
+  hoverFace: 0.4,     // a hovered pane turns this much more toward you (fraction of its angle)
+  depth: 2.6,         // perspective distance in pane widths (lower = stronger perspective)
+};
+// how the screen glass (lens rim and reflections) reacts when the camera looks left / right
+const SWAY = {
+  stiffness: 38, damping: 7,  // springy lag, like liquid catching up
+  speed: 0.7,         // camera speed (pane steps per second) that gives a full bend
+  tilt: 9,            // degrees the lens rim swings
+  lag: 0.035,         // how far the lens trails behind (fraction of screen width)
+  rim: 0.9,           // extra waviness in the rim while moving
+  sheen: 0.55,        // how far reflections slide across the panes as they move
+};
+
+const COUNT = 7;            // odd, so there is a true middle pane
+const ASPECT = 3 / 4;       // pane width / height (same as the reference's portrait panels)
+const GAP = 12;
+const PANEL_MAX = 450;
+const MARGIN = 1.25;        // pane texture includes room for its soft shadow
+
+const LENS_FX_KEYS = ["uDispersion", "uBlueRing", "uRimLine", "uZoom", "uRimTangential", "uRimInward"];
+
+// ---------- Shaders (from the reference, plus a fade-to-white) ----------
+const LENS_VERTEX = `
+varying vec2 vUv;
+void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+`;
+const LENS_FRAGMENT = `
+#define PI 3.14159265
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uTex;
+uniform vec2 uRes;
+uniform vec2 uCenter;
+uniform float uSizeX, uSizeY, uAspect, uZoom, uDispersion, uBlur, uGlow, uWhiteGlow, uNovaSize;
+uniform float uBlueRing, uRingRadius, uRingWidth;
+uniform float uShimmer, uShimmerFreq, uShimmerSpeed, uShimmerDepth, uTime;
+uniform float uRimStart, uRimTangential, uRimInward, uRimFreq1, uRimFreq2;
+uniform vec3 uBlueColor;
+uniform float uRimLine, uRimLinePos, uRimLineWidth;
+uniform float uRotation;
+uniform float uWhite;
+uniform float uFx;
+uniform float uZoomBlur;   // zoom (radial) motion blur length, 0 = off
+
+// one texture read, streaked toward the centre when the camera is moving fast
+vec3 tap(vec2 uv) {
+  if (uZoomBlur < 0.0004) return texture2D(uTex, uv).rgb;
+  vec2 dir = (uv - vec2(0.5)) * uZoomBlur;
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < 8; i++) {
+    float t = float(i) / 7.0 - 0.5;
+    c += texture2D(uTex, uv - dir * t).rgb;
+  }
+  return c / 8.0;
+}
+uniform int uSamples;
+const int MAX_SAMPLES = 16;
+
+vec3 discLens(vec2 center, float aspectCorrect, out float outA) {
+  vec2 p = (vUv - center);
+  p.x *= aspectCorrect;
+  float ca = cos(uRotation), sa = sin(uRotation);
+  p = mat2(ca, -sa, sa, ca) * p;
+  vec2 halfSize = vec2(uSizeX, uSizeY);
+  float dist = length(p / halfSize);
+  outA = 0.0;
+  float maskND = dist;
+  if (maskND > 1.0) return vec3(0.0);
+
+  float shapeND = clamp(maskND, 0.0, 1.0);
+  float nd = clamp(dist, 0.0, 1.0);
+  vec2 offset = vUv - center;
+  vec2 radialDir = normalize(offset + 1e-6);
+  vec2 tangentDir = vec2(-radialDir.y, radialDir.x);
+  float angle = atan(p.y, p.x);
+
+  float pull = uZoom * 0.30 * (nd * nd);
+  float rimStrength = smoothstep(uRimStart, 1.0, nd);
+  float fluidWave = sin(angle * uRimFreq1) * 0.55 + sin(angle * uRimFreq2) * 0.25;
+  float rScreen = (uSizeX + uSizeY) * 0.5;
+  vec2 rimOff = tangentDir * fluidWave * rimStrength * rScreen * uRimTangential;
+  vec2 rimPull = -radialDir * rimStrength * rScreen * uRimInward;
+  vec2 baseUV = center + offset * (1.0 - pull) + rimOff + rimPull;
+
+  float rimMask = smoothstep(0.55, 1.0, nd);
+  vec2 dispDir = offset * uDispersion * 0.004 * rimMask;
+  int N = uSamples;
+  if (N < 2) N = 2;
+  if (N > MAX_SAMPLES) N = MAX_SAMPLES;
+  vec3 col = vec3(0.0);
+  vec3 caW = vec3(0.0);
+  for (int i = 0; i < MAX_SAMPLES; i++) {
+    if (i >= N) break;
+    float t = float(i) / float(N - 1);
+    vec2 sUV = baseUV + dispDir * (t - 0.5);
+    vec3 s = tap(sUV);
+    vec3 w = vec3(
+      exp(-pow((t - 0.00) / 0.38, 2.0)),
+      exp(-pow((t - 0.50) / 0.38, 2.0)),
+      exp(-pow((t - 1.00) / 0.38, 2.0))
+    );
+    col += s * w;
+    caW += w;
+  }
+  col /= max(caW, vec3(0.001));
+
+  col *= mix(1.0 - 0.02 * uFx, 1.0, smoothstep(0.0, 0.38, shapeND));
+
+  float r2 = shapeND * shapeND * 0.25;
+  float gs = max(uNovaSize * uGlow * 0.003, 0.004);
+  float nova = exp(-r2 / gs) + exp(-r2 / (gs * 7.0)) * 0.18;
+  nova *= uWhiteGlow * (uGlow / 17.0) * 1.15;
+  col += vec3(nova);
+
+  float dC = shapeND * 0.5;
+  float tR = clamp(uRingRadius, 0.1, 0.49);
+  float rW = max(uRingWidth, 0.003);
+  float ring = exp(-pow((dC - tR) / rW, 2.0));
+  ring *= uBlueRing * (uGlow / 17.0) * 1.8;
+  if (uShimmer > 0.5) ring *= sin(angle * uShimmerFreq + uTime * uShimmerSpeed) * uShimmerDepth + (1.0 - uShimmerDepth);
+  float ringAura = exp(-pow((dC - tR) / (rW * 6.0), 2.0)) * 0.28 * uBlueRing * (uGlow / 17.0);
+  col += uBlueColor * (ring + ringAura);
+  col += vec3(exp(-pow((dC - uRimLinePos) / max(uRimLineWidth, 0.0001), 2.0)) * uRimLine);
+
+  outA = smoothstep(1.0, 0.93, maskND);
+  return col;
+}
+
+void main(){
+  vec3 base = tap(vUv);
+  float a = 0.0;
+  vec3 c = discLens(uCenter, uAspect, a);
+  vec3 outc = mix(base, c, a);
+  gl_FragColor = vec4(mix(outc, vec3(1.0), uWhite), 1.0);
+}
+`;
+
+// ---------- Clear glass pane, drawn once into a texture ----------
+// Glass on white reads through its edges: a clear body, a bright rim, a thin
+// darker refraction line and specular streaks.
+function makeGlassTexture() {
+  const pw = 600, ph = 800, R = 24;
+  const cw = Math.round(pw * MARGIN), ch = Math.round(ph * MARGIN);
+  const ox = (cw - pw) / 2, oy = (ch - ph) / 2;
+  const c = document.createElement("canvas");
+  c.width = cw; c.height = ch;
+  const g = c.getContext("2d");
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+
+  // 1. soft, cool shadow (cast from a shape drawn off-canvas so only the shadow lands here)
+  g.save();
+  g.shadowColor = "rgba(40,60,110,0.16)";
+  g.shadowBlur = 54;
+  g.shadowOffsetX = 10000;
+  g.shadowOffsetY = 26;
+  rr(ox - 10000, oy, pw, ph, R); g.fillStyle = "#000"; g.fill();
+  g.restore();
+  // you mostly see through the glass, so most of the shadow under it is lifted
+  g.save();
+  g.globalCompositeOperation = "destination-out";
+  rr(ox + 6, oy + 6, pw - 12, ph - 12, R); g.fillStyle = "rgba(0,0,0,0.85)"; g.fill();
+  g.restore();
+
+  // 2. the glass itself, per pixel
+  const img = g.getImageData(0, 0, cw, ch);
+  const D = img.data;
+  const cx = ox + pw / 2, cy = oy + ph / 2, bx = pw / 2, by = ph / 2;
+  const Lx = -0.55, Ly = -0.83;          // light from the top-left
+  const EDGE = 48;                        // bevel width
+  const gauss = (v, m, s) => Math.exp(-((v - m) / s) * ((v - m) / s));
+
+  for (let y = 0; y < ch; y++) {
+    for (let x = 0; x < cw; x++) {
+      const px = x + 0.5 - cx, py = y + 0.5 - cy;
+      const qx = Math.abs(px) - bx + R, qy = Math.abs(py) - by + R;
+      const ex = Math.max(qx, 0), ey = Math.max(qy, 0);
+      const sd = Math.hypot(ex, ey) + Math.min(Math.max(qx, qy), 0) - R;
+      if (sd > 1) continue;
+      const cov = Math.min(1, Math.max(0, 0.5 - sd));
+      const d = Math.max(0, -sd);          // depth inside the edge
+
+      // outward normal of the rounded rect
+      let nx, ny;
+      if (qx > 0 && qy > 0) { const l = Math.hypot(ex, ey) || 1; nx = (ex / l) * Math.sign(px); ny = (ey / l) * Math.sign(py); }
+      else if (qx > qy) { nx = Math.sign(px); ny = 0; }
+      else { nx = 0; ny = Math.sign(py); }
+      const facing = nx * Lx + ny * Ly;
+
+      let r = 0, gr = 0, b = 0, a = 0;
+      const over = (cr, cg, cb, ca) => {
+        if (ca <= 0) return;
+        const na = ca + a * (1 - ca);
+        r = (cr * ca + r * a * (1 - ca)) / na;
+        gr = (cg * ca + gr * a * (1 - ca)) / na;
+        b = (cb * ca + b * a * (1 - ca)) / na;
+        a = na;
+      };
+
+      // clear body with a faint cool tint, slightly denser toward the bottom
+      const v = (py + by) / ph;
+      over(226, 236, 251, 0.16 + 0.12 * v);
+
+      // the glass's thickness: a cool band hugging every edge
+      over(170, 192, 228, 0.24 * Math.exp(-d / 11));
+
+      // bevel: edges facing the light glow, edges facing away pick up a cool shade
+      const t = Math.min(1, d / EDGE), band = (1 - t) * (1 - t);
+      if (facing > 0) over(255, 255, 255, 0.95 * band * facing);
+      else over(110, 135, 182, 0.42 * band * -facing);
+
+      // thin refraction line just inside the edge
+      over(100, 120, 165, 0.36 * gauss(d, 10, 3));
+
+      // dark hairline at the very edge, then a crisp bright rim inside it
+      over(80, 95, 125, 0.42 * gauss(d, 0.3, 0.9));
+      over(255, 255, 255, 0.95 * gauss(d, 2.2, 1.3));
+
+      a *= cov;
+      const i = (y * cw + x) * 4;
+      const da = D[i + 3] / 255;
+      const oa = a + da * (1 - a);
+      if (oa > 0) {
+        D[i]     = (r * a + D[i] * da * (1 - a)) / oa;
+        D[i + 1] = (gr * a + D[i + 1] * da * (1 - a)) / oa;
+        D[i + 2] = (b * a + D[i + 2] * da * (1 - a)) / oa;
+      }
+      D[i + 3] = oa * 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+
+  // 3. specular reflections, clipped to the pane
+  g.save();
+  rr(ox, oy, pw, ph, R); g.clip();
+  // corner glow
+  const glow = g.createRadialGradient(ox + pw * 0.1, oy + ph * 0.05, 0, ox + pw * 0.1, oy + ph * 0.05, pw * 0.75);
+  glow.addColorStop(0, "rgba(255,255,255,0.75)");
+  glow.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = glow; g.fillRect(ox, oy, pw, ph);
+  // broad soft streak
+  g.save();
+  g.translate(cx, cy); g.rotate(-0.62);
+  let s = g.createLinearGradient(-pw, 0, pw, 0);
+  s.addColorStop(0.30, "rgba(255,255,255,0)");
+  s.addColorStop(0.40, "rgba(255,255,255,0.6)");
+  s.addColorStop(0.50, "rgba(255,255,255,0)");
+  g.fillStyle = s; g.fillRect(-pw * 1.5, -ph * 1.5, pw * 3, ph * 3);
+  // thin sharp streak next to it
+  s = g.createLinearGradient(-pw, 0, pw, 0);
+  s.addColorStop(0.535, "rgba(255,255,255,0)");
+  s.addColorStop(0.545, "rgba(255,255,255,0.85)");
+  s.addColorStop(0.555, "rgba(255,255,255,0)");
+  g.fillStyle = s; g.fillRect(-pw * 1.5, -ph * 1.5, pw * 3, ph * 3);
+  g.restore();
+  g.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  return tex;
+}
+
+// ---------- Live date in the counter (MM/DD, visitor's local time) ----------
+const todayEl = document.getElementById("today");
+function showToday() {
+  const now = new Date();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  todayEl.textContent = `${mm}/${dd}`;
+  todayEl.dateTime = `${now.getFullYear()}-${mm}-${dd}`;
+}
+showToday();
+setInterval(showToday, 30 * 1000); // rolls over at midnight if the page is left open
+
+// ---------- Scene ----------
+const mount = document.getElementById("stage");
+const welcomeEl = document.getElementById("welcome");
+const greet = document.querySelector("#welcome .greet");
+const nameEl = document.querySelector("#welcome .name");
+const counter = document.getElementById("counter");
+const intro = document.getElementById("intro");
+const site = document.getElementById("site");
+const replay = document.getElementById("replay");
+const choiceEls = [...document.querySelectorAll(".choice")];
+
+// ---------- Label style options for FLOWSTUDY. / FLOWJOURNAL. ----------
+// width: how much of the pane the word spans (along its height for "c")
+// height: how tall it is stretched (fraction of the pane); null = normal letter proportions
+const LABEL_STYLES = {
+  a: { name: "Stretched, from the bottom",      width: 0.84, height: 0.38 },
+  b: { name: "Clean caps on the bottom",        width: 0.84, height: null },
+  c: { name: "Vertical spine",                  width: 0.8,  height: null, along: "height" },
+  d: { name: "Serif \"Flow\" over bold caps",   width: 0.72, height: null, split: true },
+  e: { name: "Stretched, hanging from the top", width: 0.84, height: 0.38 },
+  f: { name: "Outlined, centred",               width: 0.84, height: 0.3 },
+  g: { name: "Serif \"Flow\" over outlined, stretched caps", width: 0.74, height: 0.24, split: true },
+  h: { name: "Matches the welcome", width: 0.8, height: null, split: true, match: true },
+};
+const LABEL_STYLE = "h";   // ← the chosen style
+const params = new URLSearchParams(location.search);
+const labelKey = LABEL_STYLES[params.get("label")] ? params.get("label") : LABEL_STYLE;
+const LABEL = LABEL_STYLES[labelKey];
+document.documentElement.dataset.label = labelKey;
+if (params.has("instant")) document.getElementById("replay").style.display = "none";
+for (const el of choiceEls) {
+  const name = el.dataset.go === "study" ? "STUDY." : "JOURNAL.";
+  el.querySelector(".word").textContent = LABEL.split ? name : `FLOW${name}`;
+  el.querySelector(".word").dataset.text = el.querySelector(".word").textContent;   // the blue hover copy
+}
+const pageTitle = document.getElementById("page-title");
+const pageNote = document.getElementById("page-note");
+const PAGES = { study: "FLOWSTUDY.", journal: "FLOWJOURNAL." };
+const LINKS = { study: "/path" };   // panes that open a real page on the site (no link = placeholder page)
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// set the page placeholder (the real Study / Journal pages come next)
+function setPage(kind) {
+  pageTitle.textContent = PAGES[kind];
+  pageNote.textContent = `The ${PAGES[kind]} page goes here`;
+  site.dataset.view = "page";
+}
+// plain HTML menu, used when the 3D menu can't run
+let plainMode = false;
+function showPlainMenu() {
+  plainMode = true;
+  intro.style.display = "none";
+  site.dataset.view = "menu";
+  site.style.opacity = 1; site.style.visibility = "visible";
+  site.classList.add("on");
+}
+let backToMenu = showPlainMenu;   // replaced by the 3D version when WebGL is available
+site.addEventListener("click", (e) => {
+  const go = e.target.closest("[data-go]");
+  if (go && LINKS[go.dataset.go]) return location.assign(LINKS[go.dataset.go]);
+  if (go) setPage(go.dataset.go);
+  if (e.target.closest("#back")) backToMenu();
+});
+
+let W = Math.max(1, mount.clientWidth);
+let H = Math.max(1, mount.clientHeight);
+const panelHFor = () => Math.max(120, Math.min(PANEL_MAX, Math.round(H * 0.52)));
+let PANEL_H = panelHFor();
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+} catch {
+  renderer = null;
+}
+
+if (!renderer) {
+  // No WebGL: plain menu instead
+  showPlainMenu();
+} else {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(W, H);
+  renderer.setClearColor(0xffffff, 1);
+  mount.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, -100, 100);
+  camera.position.z = 10;
+
+  // faint dot grid behind the glass, drawn in the same scene so the lens bends it
+  const GRID = { spacing: 24, radius: 1.1, alpha: 0.2, fadeIn: 0.25, fadeOut: 1.05 }; // fade: 0 = centre, 1 = screen edge
+  const gridMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uSpacing: { value: GRID.spacing }, uRadius: { value: GRID.radius }, uAlpha: { value: 0 },
+      uHalf: { value: new THREE.Vector2(W / 2, H / 2) },
+    },
+    vertexShader: `
+      varying vec2 vW;
+      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xy; gl_Position = projectionMatrix * viewMatrix * w; }
+    `,
+    fragmentShader: `
+      #define GRID_FADE_IN ${GRID.fadeIn.toFixed(3)}
+      #define GRID_FADE_OUT ${GRID.fadeOut.toFixed(3)}
+      uniform float uSpacing, uRadius, uAlpha;
+      uniform vec2 uHalf;
+      varying vec2 vW;
+      void main(){
+        vec2 cell = mod(vW + uSpacing * 0.5, uSpacing) - uSpacing * 0.5;
+        float d = length(cell);
+        float aa = fwidth(d);
+        float dot = 1.0 - smoothstep(uRadius - aa, uRadius + aa, d);
+        // strongest in the middle, fading out toward the edges of the screen
+        float r = length(vW / uHalf);
+        float fade = 1.0 - smoothstep(GRID_FADE_IN, GRID_FADE_OUT, r);
+        gl_FragColor = vec4(vec3(0.0), dot * uAlpha * fade);
+      }
+    `,
+  });
+  const grid = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), gridMat);
+  grid.position.z = -1;
+  grid.renderOrder = -1;
+  grid.scale.set(W * 1.2, H * 1.2, 1);
+  scene.add(grid);
+
+  const frost = makeGlassTexture();
+  frost.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  // Pane material: the glass, a soft puff toward the camera when it moves (uWarp),
+  // a 3D turn (uTurn) and a reflection that slides as the pane moves (uSheen).
+  const PANE_VERTEX = `
+    uniform float uWarp;   // springy: follows the camera's speed, plus hover
+    uniform float uTurn;   // angle around the vertical axis (+ = right edge goes away from you, like CSS rotateY)
+    uniform float uPersp;  // perspective distance, in pane-texture widths
+    varying vec2 vUv;
+    varying float vShade;
+    void main(){
+      vUv = uv;
+      vec3 p = position;                         // -0.5 .. 0.5
+      float r2 = dot(p.xy, p.xy);
+      // soft lens puff: middle swells, corners hold (negative = gentle pinch)
+      p.xy *= 1.0 + uWarp * 0.06 * (1.0 - r2 * 2.0);
+      // turn the pane in 3D (the camera is flat, so perspective is done here):
+      // the near edge grows, the far edge shrinks, so the pane angles toward the middle
+      float depth = -p.x * sin(uTurn);
+      float s = uPersp / (uPersp - depth);
+      p.x *= cos(uTurn) * s;
+      p.y *= s;
+      vShade = depth;                            // near side catches a little more light
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    }
+  `;
+  const PANE_FRAGMENT = `
+    uniform sampler2D map;
+    uniform float uAlpha;    // dims the outer panes in the menu
+    uniform float uSheen;    // where the moving reflection sits (follows the pane across the screen)
+    varying vec2 vUv;
+    varying float vShade;
+    void main(){
+      vec4 g = texture2D(map, vUv);
+      // position across the pane itself (the texture has a margin for the shadow)
+      vec2 iu = (vUv - 0.5) * ${MARGIN.toFixed(4)} + 0.5;
+      float inside = smoothstep(0.0, 0.04, iu.x) * smoothstep(1.0, 0.96, iu.x)
+                   * smoothstep(0.0, 0.03, iu.y) * smoothstep(1.0, 0.97, iu.y);
+      vec3 rgb = g.rgb;
+      float outA = g.a;
+      // a soft reflection band that slides across the glass as the pane moves on screen
+      float diag = iu.x * 0.82 + iu.y * 0.57;
+      float band = exp(-pow((diag - 0.15 - uSheen) * 7.0, 2.0)) * 0.55
+                 + exp(-pow((diag - 0.34 - uSheen) * 26.0, 2.0)) * 0.45;
+      float sheen = band * inside * 0.32;
+      rgb = mix(rgb, vec3(1.0), sheen);
+      outA = max(outA, sheen * 0.9);
+      // the side turned toward you is a touch brighter, the far side a touch cooler
+      rgb = mix(rgb, vec3(1.0), clamp(vShade * 1.4, 0.0, 0.18));
+      rgb = mix(rgb, vec3(0.78, 0.83, 0.95), clamp(-vShade * 0.9, 0.0, 0.12) * inside);
+      gl_FragColor = vec4(rgb, outA * uAlpha);
+    }
+  `;
+
+  const MID = (COUNT - 1) / 2;
+  const CHOICES = { study: MID - 1, journal: MID + 1 };   // Study on the left, Journal on the right
+  const panes = [];
+  for (let k = 0; k < COUNT; k++) {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        map: { value: frost },
+        uAlpha: { value: 1 },
+        uWarp: { value: 0 },
+        uTurn: { value: 0 },
+        uPersp: { value: MENU.depth / MARGIN },
+        uSheen: { value: 0 },
+        uSeed: { value: (k * 0.618034) % 1 },   // per-pane offset for the idle float
+      },
+      vertexShader: PANE_VERTEX,
+      fragmentShader: PANE_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 28, 36), mat);
+    mesh.renderOrder = k === MID ? 1 : 0;
+    scene.add(mesh);
+    panes.push(mesh);
+  }
+  const rt = new THREE.WebGLRenderTarget(W * dpr, H * dpr);
+  const lensScene = new THREE.Scene();
+  const lensCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const U = {
+    uTex: { value: rt.texture },
+    uRes: { value: new THREE.Vector2(W * dpr, H * dpr) },
+    uCenter: { value: new THREE.Vector2(LENS.posX, LENS.posY) },
+    uSizeX: { value: LENS.sizeX }, uSizeY: { value: LENS.sizeY },
+    uRotation: { value: (LENS.rotation * Math.PI) / 180 },
+    uAspect: { value: W / H },
+    uZoom: { value: LENS.zoom }, uDispersion: { value: LENS.dispersion }, uBlur: { value: LENS.blur },
+    uGlow: { value: LENS.glow }, uWhiteGlow: { value: LENS.whiteGlow }, uNovaSize: { value: LENS.novaSize },
+    uBlueRing: { value: LENS.blueRing }, uRingRadius: { value: LENS.ringRadius }, uRingWidth: { value: LENS.ringWidth },
+    uShimmer: { value: LENS.shimmer ? 1 : 0 }, uShimmerFreq: { value: LENS.shimmerFreq },
+    uShimmerSpeed: { value: LENS.shimmerSpeed }, uShimmerDepth: { value: LENS.shimmerDepth },
+    uTime: { value: 0 },
+    uRimStart: { value: LENS.rimStart }, uRimTangential: { value: LENS.rimTangential },
+    uRimInward: { value: LENS.rimInward }, uRimFreq1: { value: LENS.rimFreq1 }, uRimFreq2: { value: LENS.rimFreq2 },
+    uBlueColor: { value: new THREE.Color(LENS.blueColor) },
+    uRimLine: { value: LENS.rimLine }, uRimLinePos: { value: LENS.rimLinePos }, uRimLineWidth: { value: LENS.rimLineWidth },
+    uSamples: { value: LENS.samples },
+    uWhite: { value: 0 },
+    uFx: { value: 0 },
+    uZoomBlur: { value: 0 },
+  };
+  const lensFull = Object.fromEntries(LENS_FX_KEYS.map((k) => [k, U[k].value]));
+  const lensMat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: LENS_VERTEX, fragmentShader: LENS_FRAGMENT });
+  lensScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lensMat));
+
+  // animated state
+  const state = {
+    rise: new Array(COUNT).fill(0),
+    grow: new Array(COUNT).fill(0),
+    lensFx: 0,
+    push: 0,        // 0 → 1: time through the dive (linear); the motion curve shapes it
+    white: 0,
+    grid: 0,
+    menu: 0,        // 0 → 1: camera pulled back to the three-pane menu
+    pan: 0,         // 0 → 1: camera slides over to the chosen pane during the dive
+  };
+
+  // ---------- Camera move: one continuous "roller coaster" curve ----------
+  // Keyframes of (time, zoom, speed). A cubic Hermite spline joins them, so speed never jumps:
+  //   climb back up the lift hill → hang at the crest → plunge → long, gentle run-out.
+  // Zoom is in log units so equal steps feel like equal camera movement.
+  const MOVE = {
+    crestAt: 0.30,       // when the pull-back peaks (fraction of the move)
+    crestZoom: 0.93,     // how far it eases back (0.93 = 7% back)
+    plungeAt: 0.64,      // the fastest moment
+    plungeShare: 0.55,   // how much of the dive is done by the fastest moment
+    plungeSpeed: 2.5,    // how hard it plunges (higher = more rush in the middle)
+    shutter: 1.0,        // motion blur, like a camera shutter: 1 = streak covers one frame of movement
+  };
+  let moveKeys = null;   // built when a pane is picked (depends on screen size)
+  let moveBase = 0;      // zoom (log) the dive starts from: the menu
+  let moveRange = 1;
+  let movePeakSpeed = 1;
+
+  function buildMove(fillZoom, z0) {
+    const Zc = z0 + Math.log(MOVE.crestZoom), L = Math.log(fillZoom), span = L - Zc;
+    moveBase = z0;
+    moveRange = L;
+    moveKeys = [
+      { t: 0,              z: z0,                           v: 0 },
+      { t: MOVE.crestAt,   z: Zc,                           v: 0 },
+      { t: MOVE.plungeAt,  z: Zc + MOVE.plungeShare * span, v: MOVE.plungeSpeed * span },
+      { t: 1,              z: L,                            v: 0 },
+    ];
+    movePeakSpeed = MOVE.plungeSpeed * span;
+  }
+
+  // position and speed on the curve at time u (0..1)
+  function moveAt(u) {
+    if (!moveKeys) return { z: 0, v: 0 };
+    if (u <= 0) return { z: moveKeys[0].z, v: 0 };
+    if (u >= 1) return { z: moveKeys[3].z, v: 0 };
+    let i = 0;
+    while (u > moveKeys[i + 1].t) i++;
+    const a = moveKeys[i], b = moveKeys[i + 1], dt = b.t - a.t;
+    const s = (u - a.t) / dt, s2 = s * s, s3 = s2 * s;
+    const m0 = a.v * dt, m1 = b.v * dt;
+    const z = (2 * s3 - 3 * s2 + 1) * a.z + (s3 - 2 * s2 + s) * m0 + (-2 * s3 + 3 * s2) * b.z + (s3 - s2) * m1;
+    const dz = ((6 * s2 - 6 * s) * a.z + (3 * s2 - 4 * s + 1) * m0 + (-6 * s2 + 6 * s) * b.z + (3 * s2 - 2 * s) * m1) / dt;
+    return { z, v: dz };
+  }
+  const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+
+  let spread = 0; // parallax amount during the camera move (set each frame in tick)
+  let spreadFrom = 0; // world x the panes spread away from (the chosen pane)
+  let floatTime = 0;
+
+  // how the glass reacts during the camera move
+  const JELLY = {
+    stiffness: 70,     // how quickly the glass catches up with the camera (higher = snappier)
+    damping: 4.2,      // how fast the wobble dies out (lower = wobblier)
+    pullBack: 4.0,     // how strongly the glass squeezes while the camera eases back
+    puff: 1.0,         // how much the panes puff toward the camera
+    lensPull: 0.7,     // how much the camera move bends the liquid lens (pinch back, magnify forward)
+    lensRim: 0.8,      // how much extra the lens's wavy rim bends at speed
+  };
+
+  // barely-there idle float once the panes have risen (each pane on its own slow cycle)
+  const FLOAT = {
+    lift: 0.006,       // up/down drift, as a fraction of pane height (~2-3 px on a full pane)
+    turn: 0.0025,      // rotation in radians (~0.15°)
+    period: 6.5,       // seconds per drift cycle
+  };
+  const jelly = { x: 0, vel: 0 };
+  const sway = { x: 0, vel: 0 };   // springy bend of the screen glass when the camera moves sideways
+  let prevCamX = 0;
+
+  // same layout math as the reference's entry, for a single row centred on the middle pane
+  function layout() {
+    const mid = (COUNT - 1) / 2;
+    const slotH = (s) => ENTRY.startH + (PANEL_H - ENTRY.startH) * state.grow[s];
+    const below = -H * ENTRY.fromBelow;
+    for (let k = 0; k < COUNT; k++) {
+      const di = k - mid;
+      let off = 0;
+      if (di > 0) {
+        for (let j = mid; j < k; j++) off += (ASPECT * slotH(j) + ASPECT * slotH(j + 1)) / 2 + GAP;
+      } else if (di < 0) {
+        for (let j = mid; j > k; j--) off -= (ASPECT * slotH(j) + ASPECT * slotH(j - 1)) / 2 + GAP;
+      }
+      const h = slotH(k);
+      let y = below + (0 - below) * state.rise[k];
+      // idle float: fades in as each pane finishes rising
+      const seed = panes[k].material.uniforms.uSeed.value;
+      const ph = floatTime * (Math.PI * 2 / FLOAT.period) + seed * Math.PI * 2;
+      const settle = smooth(0.85, 1, state.rise[k]);
+      y += Math.sin(ph) * FLOAT.lift * h * settle;
+      panes[k].rotation.z = Math.sin(ph * 0.83 + 1.3) * FLOAT.turn * settle;
+      panes[k].position.set(spreadFrom + (off - spreadFrom) * (1 + spread), y, 0);
+      panes[k].scale.set(h * ASPECT * MARGIN, h * MARGIN, 1);
+    }
+  }
+
+  // ---------- Menu camera ----------
+  const paneW = () => PANEL_H * ASPECT;
+  const pitch = () => paneW() + GAP;                 // centre-to-centre distance between panes
+  // zoom that fits Study, the welcome and Journal on screen, with room for the lean
+  function menuZoom() {
+    const need = 3 * paneW() + 2 * GAP + 2 * MENU.hoverLean * pitch();
+    return Math.min(MENU.maxZoom, W / (need * MENU.room), H / (PANEL_H * 1.3));
+  }
+  const nav = { mx: 0, lean: 0, hover: null, target: null, dir: 1, hoverAmt: { study: 0, journal: 0 } };
+  let phase = "intro";      // intro → menu → diving → page → (back) returning → menu
+  let prevZ = 0;
+  let snapCamera = false;   // set when the menu appears instantly, so the glass doesn't wobble from the jump
+  // FLOWSTUDY. / FLOWJOURNAL. labels: how wide and how tall they are on their pane
+  const CAP_HEIGHT = 0.727;                       // Inter's capital height, per 1px of font size
+  const labelEm = {};                             // label width per 1px of font size (measured)
+  function measureLabels() {
+    for (const el of choiceEls) {
+      const lab = el.querySelector(".label");
+      lab.style.fontSize = "100px";
+      labelEm[el.dataset.go] = Math.max(1, lab.querySelector(".word").offsetWidth) / 100;   // offsetWidth ignores transforms
+      lab.style.fontSize = "";
+    }
+  }
+  measureLabels();
+  document.fonts.ready.then(measureLabels);
+
+  function tick() {
+    const dt = Math.min(0.05, gsap.ticker.deltaRatio() / 60);
+    const diving = nav.target !== null;
+    // camera zoom: the menu pull-back, or the roller-coaster dive once a pane is picked
+    const m = diving ? moveAt(state.push) : { z: Math.log(menuZoom()) * state.menu, v: 0 };
+    if (snapCamera) { prevZ = m.z; prevCamX = nav.lean * state.menu; snapCamera = false; }
+    const zVel = (m.z - prevZ) / Math.max(dt, 1e-3);
+    prevZ = m.z;
+    const q = diving ? Math.max(0, (m.z - moveBase) / (moveRange - moveBase)) : 0;   // 0 → 1 through the dive
+    spread = 0.9 * Math.pow(q, 1.6);                           // other panes slide away (parallax)
+    const lensFx = state.lensFx * (1 - smooth(0.45, 0.9, q));  // lens stays through the plunge, fades as we pass through it
+    // how much the picture scales in one frame (1/60 s) → streak length for the zoom blur
+    const zoomBlur = diving ? MOVE.shutter * Math.abs(m.v) / SEQ.pushDur / 60 : 0;
+    const white = Math.max(state.white, smooth(0.62, 0.97, q));
+    const gridMul = 1 - smooth(0.3, 0.75, q);
+
+    // camera follows the mouse in the menu, leaning harder toward a hovered pane
+    if (phase === "menu") {
+      const want = nav.hover ? (nav.hover === "study" ? -1 : 1) * MENU.hoverLean * pitch()
+                             : nav.mx * MENU.lean * pitch();
+      nav.lean += (want - nav.lean) * (1 - Math.exp(-dt * MENU.follow));
+    }
+    for (const kind in nav.hoverAmt) {
+      const on = phase === "menu" && nav.hover === kind ? 1 : 0;
+      nav.hoverAmt[kind] += (on - nav.hoverAmt[kind]) * (1 - Math.exp(-dt * 6));
+    }
+    const targetX = diving ? (CHOICES[nav.target] - MID) * pitch() : 0;
+    const lean = nav.lean * state.menu;
+    const camX = lean + (targetX - lean) * state.pan;
+    spreadFrom = targetX;
+    // screen glass follows sideways moves like liquid: lags, bends, then settles
+    const camVel = (camX - prevCamX) / Math.max(dt, 1e-3) / pitch();
+    prevCamX = camX;
+    const swayTarget = Math.max(-1, Math.min(1, camVel / SWAY.speed));
+    sway.vel += (-SWAY.stiffness * (sway.x - swayTarget) - SWAY.damping * sway.vel) * dt;
+    sway.x += sway.vel * dt;
+
+    // Glass reacts to the camera like jelly: a spring chases the camera's speed, so the panes
+    // tense up when it eases back, stretch on the plunge, then wobble and settle as it slows.
+    let target = diving ? (state.push > 0 && state.push < 1 ? nav.dir * m.v / movePeakSpeed : 0)
+                        : zVel / MENU.jellyNorm;
+    if (target < 0) target *= JELLY.pullBack;
+    target = Math.max(-1.5, Math.min(1.5, target));
+    jelly.vel += (-JELLY.stiffness * (jelly.x - target) - JELLY.damping * jelly.vel) * dt;
+    jelly.x += jelly.vel * dt;
+    const warp = jelly.x * JELLY.puff;
+    const dimOuter = 1 - MENU.dim * state.menu;
+    // on a pick, every other pane fades out together, smoothly, while the camera crests,
+    // so only the chosen pane is left when the plunge starts
+    const othersFade = diving ? 1 - smooth(0.02, 0.42, state.push) : 1;
+    panes.forEach((p, k) => {
+      const u = p.material.uniforms;
+      const kind = k === CHOICES.study ? "study" : k === CHOICES.journal ? "journal" : null;
+      const hov = kind ? nav.hoverAmt[kind] : 0;
+      u.uWarp.value = warp * (0.85 + 0.3 * u.uSeed.value) + hov * MENU.hoverPuff;
+      const picked = diving && k === CHOICES[nav.target];
+      u.uAlpha.value = (Math.abs(k - MID) > 1 ? dimOuter : 1) * (picked ? 1 : othersFade);
+      // side panes angle in toward the middle (the chosen one straightens out for the dive)
+      const side = Math.sign(k - MID), far = Math.abs(k - MID) > 1;
+      let turn = -side * (far ? MENU.outerTurn : MENU.turn) * state.menu * (1 - MENU.hoverFace * hov);
+      if (diving && k === CHOICES[nav.target]) turn *= 1 - state.pan;
+      u.uTurn.value = turn;
+    });
+    floatTime = performance.now() * 0.001;
+
+    layout();
+
+    // reflections stay put relative to the screen, so they slide across panes as they move
+    panes.forEach((p) => {
+      const sx = (p.position.x - camX) * Math.exp(m.z) / W;          // -0.5 .. 0.5 across the screen
+      p.material.uniforms.uSheen.value = sx * SWAY.sheen + p.material.uniforms.uTurn.value * 0.5 - sway.x * 0.12;
+    });
+
+    // keep the HTML text stuck to its pane: same position, zoom, puff, idle float and tilt
+    const camZoom = Math.exp(m.z);
+    const toScreen = (pane) => ({
+      x: (pane.position.x - camX) * camZoom,
+      y: -pane.position.y * camZoom,                         // three.js y points up, CSS y points down
+      puff: 1 + pane.material.uniforms.uWarp.value * 0.06,
+      rot: -pane.rotation.z,
+      turn: pane.material.uniforms.uTurn.value,
+    });
+    const mid = toScreen(panes[MID]);
+    welcomeEl.style.transform =
+      `translate(-50%, -50%) translate3d(${mid.x.toFixed(2)}px, ${mid.y.toFixed(2)}px, 0) rotate(${mid.rot.toFixed(5)}rad) scale(${(camZoom * mid.puff * (PANEL_H / PANEL_MAX)).toFixed(4)})`;   // text was sized for a full 450px pane
+    if (state.menu > 0) {
+      for (const el of choiceEls) {
+        const sp = toScreen(panes[CHOICES[el.dataset.go]]);
+        const z = camZoom * sp.puff;
+        el.style.width = `${(paneW() * z).toFixed(1)}px`;
+        el.style.height = `${(PANEL_H * z).toFixed(1)}px`;
+        // label fills the pane's width, then stretches up to LABEL.height of the pane
+        const span = LABEL.along === "height" ? PANEL_H : paneW();
+        // match: same size as "absorbed" on the middle pane, and one size for both labels (shrunk only if the longer one won't fit)
+        const fs = LABEL.match
+          ? Math.min(50 * z * (PANEL_H / PANEL_MAX), (span * z * LABEL.width) / Math.max(labelEm.study, labelEm.journal))
+          : (span * z * LABEL.width) / labelEm[el.dataset.go];
+        const sy = LABEL.height ? (PANEL_H * z * LABEL.height) / (fs * CAP_HEIGHT) : 1;
+        el.style.setProperty("--fs", `${fs.toFixed(2)}px`);
+        el.style.setProperty("--pw", `${(paneW() * z).toFixed(1)}px`);
+        el.style.setProperty("--sy", sy.toFixed(3));
+        // same turn as the glass: CSS perspective matched to the shader's
+        const persp = MENU.depth * paneW() * z;
+        el.style.transform = `translate(-50%, -50%) translate3d(${sp.x.toFixed(2)}px, ${sp.y.toFixed(2)}px, 0) rotate(${sp.rot.toFixed(5)}rad) perspective(${persp.toFixed(1)}px) rotateY(${sp.turn.toFixed(4)}rad)`;
+      }
+    }
+
+    camera.zoom = camZoom;
+    camera.position.x = camX;
+    camera.updateProjectionMatrix();
+    U.uTime.value = performance.now() * 0.001;
+    for (const key of LENS_FX_KEYS) U[key].value = lensFull[key] * lensFx;
+    // the camera move bends the lens: it pinches when easing back and magnifies on the plunge,
+    // following the same springy glass so it lags and settles with the panes
+    U.uZoom.value += JELLY.lensPull * jelly.x;
+    U.uRimTangential.value *= (1 + JELLY.lensRim * Math.abs(jelly.x)) * (1 + SWAY.rim * Math.abs(sway.x));
+    U.uRotation.value = ((LENS.rotation + SWAY.tilt * sway.x) * Math.PI) / 180;
+    // the lens breathes with the camera, widens in the menu, and slides with whichever pane it's on
+    const lensScale = Math.exp(0.55 * m.z) * (1 + (MENU.lensGrow - 1) * state.menu * (1 - state.pan));
+    U.uSizeX.value = LENS.sizeX * lensScale;
+    U.uSizeY.value = LENS.sizeY * lensScale;
+    const focusX = (targetX * state.pan - camX) * camZoom;
+    U.uCenter.value.set(LENS.posX + focusX / W - SWAY.lag * sway.x, LENS.posY);
+    U.uZoomBlur.value = zoomBlur;
+    U.uWhite.value = white;
+    U.uFx.value = lensFx;
+    gridMat.uniforms.uAlpha.value = GRID.alpha * state.grid * gridMul;
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.render(lensScene, lensCam);
+  }
+  // the 3D scene only redraws while the intro is on screen
+  let looping = false;
+  function startLoop() { if (!looping) { gsap.ticker.add(tick); looping = true; } }
+  function stopLoop() { if (looping) { gsap.ticker.remove(tick); looping = false; } }
+
+  // ---------- Timeline ----------
+  let tl = null;
+
+  let playing = false;
+  let skippable = false;   // skipping only unlocks once the welcome appears
+  const SEEN_KEY = "absorbed-intro-seen";
+  function markSeen() { try { sessionStorage.setItem(SEEN_KEY, "1"); } catch {} }
+  function seenThisVisit() { try { return sessionStorage.getItem(SEEN_KEY) === "1"; } catch { return false; } }
+
+  // the menu is up: buttons work, the camera follows the mouse
+  function menuReady() {
+    playing = false;
+    skippable = false;
+    phase = "menu";
+    intro.classList.add("live");
+    replay.classList.add("on");
+    markSeen();
+  }
+
+  // click, tap or any key fast-forwards to the menu (only once the welcome is showing)
+  function skip(e) {
+    if (!playing || !skippable || phase !== "intro") return;
+    if (e && e.type === "keydown" && (e.metaKey || e.ctrlKey || e.altKey)) return;
+    skippable = false;
+    tl.pause();
+    gsap.to(tl, { progress: 1, duration: 0.9, ease: "power2.inOut" });
+  }
+  addEventListener("pointerdown", skip);
+  addEventListener("keydown", skip);
+
+  // mouse position for the camera lean (-1 = left edge, 1 = right edge)
+  addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse") nav.mx = Math.max(-1, Math.min(1, (e.clientX / W) * 2 - 1));
+  });
+  document.documentElement.addEventListener("pointerleave", () => { nav.mx = 0; nav.hover = null; });
+  for (const el of choiceEls) {
+    const kind = el.dataset.go;
+    el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") nav.hover = kind; });
+    el.addEventListener("pointerleave", () => { if (nav.hover === kind) nav.hover = null; });
+    el.addEventListener("focus", () => { if (el.matches(":focus-visible")) nav.hover = kind; });
+    el.addEventListener("blur", () => { if (nav.hover === kind) nav.hover = null; });
+    el.addEventListener("click", (e) => { e.stopPropagation(); dive(kind); });
+  }
+
+  // ---------- Label hover: a blue wave fills the word from the side the cursor came in from ----------
+  const WAVE = { inTime: 0.6, outTime: 0.45, amp: 0.07, length: 1.3, roll: 1.6 };   // amp and length in em; roll = seconds per wave
+  if (LABEL.match) for (const el of choiceEls) {
+    const word = el.querySelector(".word");
+    const w = { p: 0, dx: 0, dy: 1, phase: 0, tween: null, on: false };
+    // direction from the word's centre toward the cursor (keyboard focus fills from below)
+    const aim = (e) => {
+      if (!e || e.clientX == null) { w.dx = 0; w.dy = 1; return; }
+      const r = word.getBoundingClientRect();
+      const x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
+      const len = Math.hypot(x, y) || 1;
+      w.dx = x / len; w.dy = y / len;
+    };
+    const draw = () => {
+      if (w.p <= 0.001) { word.style.removeProperty("--wave"); return; }
+      const W = word.offsetWidth, H = word.offsetHeight;
+      const fs = parseFloat(getComputedStyle(word).fontSize) || 20;
+      const A = WAVE.amp * fs, k = (2 * Math.PI) / (WAVE.length * fs);
+      const R = Math.hypot(W, H) / 2 + 2 * A;                       // past every corner, wave included
+      const s = R - w.p * 2 * R;                                     // edge distance from the centre, toward the cursor
+      const cx = W / 2, cy = H / 2, ex = -w.dy, ey = w.dx;           // e runs along the wave's edge
+      const pts = [];
+      for (let t = -R; t <= R + 0.01; t += R / 24) {
+        const off = s + A * Math.sin(k * t + w.phase);
+        pts.push(`${(cx + w.dx * off + ex * t).toFixed(1)} ${(cy + w.dy * off + ey * t).toFixed(1)}`);
+      }
+      const far = 3 * R;   // close the shape out on the cursor's side
+      pts.push(`${(cx + w.dx * far + ex * R).toFixed(1)} ${(cy + w.dy * far + ey * R).toFixed(1)}`);
+      pts.push(`${(cx + w.dx * far - ex * R).toFixed(1)} ${(cy + w.dy * far - ey * R).toFixed(1)}`);
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${W} ${H}' preserveAspectRatio='none'><path d='M${pts.join("L")}Z' fill='white'/></svg>`;
+      word.style.setProperty("--wave", `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+    };
+    const roll = (time, dt) => { w.phase += (dt / 1000) * (2 * Math.PI / WAVE.roll); draw(); };
+    const go = (on, e) => {
+      if (on === w.on) return;
+      w.on = on;
+      // pick the direction from the cursor; when leaving part-way, keep the current edge so it doesn't jump
+      if (on ? w.p < 0.05 : w.p > 0.95) aim(e);
+      if (w.tween) w.tween.kill(); else gsap.ticker.add(roll);
+      w.tween = gsap.to(w, {
+        p: on ? 1 : 0, duration: on ? WAVE.inTime : WAVE.outTime, ease: "power3.out",
+        onComplete: () => { gsap.ticker.remove(roll); w.tween = null; draw(); },
+      });
+    };
+    el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") go(true, e); });
+    el.addEventListener("pointerleave", (e) => go(false, e));
+    el.addEventListener("focus", () => { if (el.matches(":focus-visible")) go(true); });
+    el.addEventListener("blur", () => go(false));
+  }
+
+  // ---------- Picking a pane: the camera dives into it, then the page shows ----------
+  let diveTl = null;
+  function dive(kind) {
+    if (phase !== "menu") return;
+    phase = "diving";
+    intro.classList.remove("live");
+    replay.classList.remove("on");
+    nav.hover = null;
+    nav.target = kind;
+    nav.dir = 1;
+    setPage(kind);
+    site.classList.remove("on");
+    const P = SEQ.pushDur;
+    buildMove(Math.max(W / paneW(), H / PANEL_H) * 2.4, Math.log(menuZoom()));
+    if (diveTl) diveTl.kill();
+    diveTl = gsap.timeline({
+      onComplete() {
+        phase = "page"; stopLoop();
+        if (LINKS[kind]) return location.assign(LINKS[kind]);   // the dive ends in the real page
+        site.classList.add("on"); replay.classList.add("on");
+      },
+      onReverseComplete() { nav.target = null; menuReady(); },
+    });
+    if (reduced) {
+      // no camera move: a plain crossfade
+      diveTl.set(site, { autoAlpha: 1 }, 0);
+      diveTl.to(intro, { autoAlpha: 0, duration: 0.5, ease: "power2.out" }, 0);
+      return;
+    }
+    diveTl.to([...choiceEls, greet, nameEl, counter], { autoAlpha: 0, duration: 0.45, ease: "power2.in" }, 0);
+    diveTl.to(state, { pan: 1, duration: P * 0.5, ease: "power2.inOut" }, 0);
+    diveTl.to(state, { push: 1, duration: P, ease: "none" }, 0);
+    diveTl.set(site, { autoAlpha: 1 }, P * 0.9);
+    diveTl.to(intro, { autoAlpha: 0, duration: SEQ.siteFade, ease: "power2.out" }, P * 0.9);
+  }
+
+  // Back: the dive plays in reverse, pulling the camera back out of the pane to the menu
+  backToMenu = function () {
+    if (plainMode || document.documentElement.classList.contains("no-intro")) return showPlainMenu();
+    if (phase !== "page" || !diveTl) return;
+    phase = "returning";
+    site.classList.remove("on");
+    nav.dir = -1;
+    jelly.x = 0; jelly.vel = 0;
+    startLoop();
+    diveTl.timeScale(reduced ? 1 : 1.25).reverse();
+  };
+
+  function play({ instant = false } = {}) {
+    if (tl) tl.kill();
+    if (diveTl) { diveTl.kill(); diveTl = null; }
+    playing = true;
+    skippable = false;
+    phase = "intro";
+    intro.classList.remove("live");
+    startLoop();
+    state.rise.fill(0); state.grow.fill(0);
+    Object.assign(state, { lensFx: 0, push: 0, white: 0, grid: 0, menu: 0, pan: 0 });
+    Object.assign(nav, { lean: 0, hover: null, target: null, dir: 1 });
+    jelly.x = 0; jelly.vel = 0;
+    sway.x = 0; sway.vel = 0; prevCamX = 0;
+    gsap.set([greet, nameEl, counter], { autoAlpha: 0, filter: "blur(0px)", y: 0 });
+    gsap.set(choiceEls, { autoAlpha: 0, filter: "blur(0px)" });   // no y: their transform is set every frame
+    gsap.set(intro, { autoAlpha: 1 });
+    gsap.set(site, { autoAlpha: 0 });
+    site.classList.remove("on");
+    replay.classList.remove("on");
+
+    tl = gsap.timeline({ delay: instant ? 0 : ENTRY.delay });
+
+    // grid fades in softly as the panes start to rise
+    tl.to(state, { grid: 1, duration: 1.4, ease: "power2.out" }, 0);
+
+    // 1. panes rise from below at random moments, so they arrive at different heights, then line up
+    const spread = ENTRY.stagger * (COUNT - 1);
+    let lastRiseEnd = 0;
+    for (let k = 0; k < COUNT; k++) {
+      const at = Math.random() * spread;
+      lastRiseEnd = Math.max(lastRiseEnd, at + ENTRY.riseDuration);
+      tl.to(state.rise, { [k]: 1, duration: ENTRY.riseDuration, ease: ENTRY.riseEase }, at);
+    }
+
+    // 2. the row swells (outer panes start first) while the glass lens blooms in
+    const growStart = lastRiseEnd + ENTRY.growDelay;
+    let growEnd = growStart;
+    tl.to(state, { lensFx: 1, duration: ENTRY.lensBloom, ease: ENTRY.lensBloomEase }, growStart);
+    for (let k = 0; k < COUNT; k++) {
+      const rank = MID - Math.abs(k - MID);
+      const at = growStart + rank * ENTRY.growStagger;
+      growEnd = Math.max(growEnd, at + ENTRY.growDuration);
+      tl.to(state.grow, { [k]: 1, duration: ENTRY.growDuration, ease: ENTRY.growEase }, at);
+    }
+
+    // 3. counter fades in (reference timing) and the welcome fades in on the middle pane
+    tl.call(() => { skippable = true; }, [], growEnd);
+    tl.fromTo(counter, { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.6, ease: "power2.out" }, growEnd + 0.18);
+    tl.fromTo(greet, { autoAlpha: 0, filter: "blur(8px)", y: 6 },
+      { autoAlpha: 1, filter: "blur(0px)", y: 0, duration: 0.9, ease: "power2.out" }, growEnd);
+    tl.fromTo(nameEl, { autoAlpha: 0, filter: "blur(16px)", y: 4 },
+      { autoAlpha: 1, filter: "blur(0px)", y: 0, duration: 1.2, ease: "power2.out" }, growEnd + 0.35);
+
+    // 4. the welcome stays; the camera eases back until Study, the welcome and Journal all fit
+    const pullAt = growEnd + 0.35 + 1.2 + SEQ.welcomeHold;
+    tl.to(state, { menu: 1, duration: MENU.pull, ease: MENU.pullEase }, pullAt);
+    // 5. the FLOWSTUDY. / FLOWJOURNAL. labels fade in on the side panes
+    tl.fromTo(choiceEls, { autoAlpha: 0, filter: "blur(8px)" },
+      { autoAlpha: 1, filter: "blur(0px)", duration: 0.9, ease: "power2.out", stagger: 0.12 }, pullAt + MENU.pull * 0.6);
+    tl.call(menuReady, [], pullAt + MENU.pull * 0.6);
+
+    if (instant) { tl.progress(1); snapCamera = true; }
+  }
+
+  function onResize() {
+    W = Math.max(1, mount.clientWidth);
+    H = Math.max(1, mount.clientHeight);
+    PANEL_H = panelHFor();
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(W, H);
+    camera.left = -W / 2; camera.right = W / 2; camera.top = H / 2; camera.bottom = -H / 2;
+    camera.updateProjectionMatrix();
+    rt.setSize(W * ratio, H * ratio);
+    U.uRes.value.set(W * ratio, H * ratio);
+    U.uAspect.value = W / H;
+    grid.scale.set(W * 1.2, H * 1.2, 1);
+    gridMat.uniforms.uHalf.value.set(W / 2, H / 2);
+  }
+  new ResizeObserver(onResize).observe(mount);
+
+  replay.addEventListener("click", (e) => { e.stopPropagation(); play(); });
+
+  // full intro once per visit; after that (or with reduced motion) the menu shows straight away.
+  // If the safety net already fired, keep the plain menu.
+  if (introBlocked) {
+    showPlainMenu();
+  } else {
+    document.fonts.ready.then(() => {
+      if (document.documentElement.classList.contains("no-intro")) showPlainMenu();
+      else play({ instant: seenThisVisit() || reduced || params.has("instant") });
+    });
+  }
+}
+</script>
+<script>
+  // coming back with the browser's Back button after a dive: reload so the menu shows again, not the dived-in frame
+  addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+</script>
+</body>
+</html>

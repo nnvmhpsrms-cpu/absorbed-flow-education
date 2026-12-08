@@ -137,9 +137,10 @@ app.get(/.*/, (req, res) => {
   const member = !!readSession(req);
   const urlPath = req.path;
 
-  // "/" is the landing page (site/welcome) for everyone, members included.
+  // "/" is the members' glass menu (site-full/menu) for signed-in members,
+  // and the public landing page (site/welcome) for everyone else.
   if (urlPath === "/") {
-    const landing = resolveFile(SITE, "/welcome/");
+    const landing = member ? resolveFile(SITE_FULL, "/menu/") : resolveFile(SITE, "/welcome/");
     if (landing) return res.sendFile(landing);
   }
 

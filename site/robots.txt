@@ -1,0 +1,7 @@
+# Absorbed Flow Education
+# The landing page is public. The curriculum sits behind Discord sign-in, so crawlers only ever see "/".
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://absorbedflow.org/sitemap.xml

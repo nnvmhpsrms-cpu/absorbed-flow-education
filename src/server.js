@@ -56,7 +56,7 @@ function grantSession(res, user) {
   ]);
 }
 
-// ---------- auth routes (paths the Delta Neutral pages expect) ----------
+// ---------- auth routes (paths the site pages expect) ----------
 app.get("/api/auth/login", (req, res) => {
   res.redirect(authorizeUrl(signState(safeNext(req.query.next))));
 });
@@ -143,7 +143,13 @@ app.get(/.*/, (req, res) => {
     return send404(res, member);
   }
 
-  // Not a member: public pages are allowed; member-only pages bounce to /signin.
+  // Not a member: "/" is the landing page (site/welcome), the first thing visitors see.
+  if (urlPath === "/") {
+    const landing = resolveFile(SITE, "/welcome/");
+    if (landing) return res.sendFile(landing);
+  }
+
+  // Public pages are allowed; member-only pages bounce to /signin.
   const pub = resolveFile(SITE, urlPath);
   if (pub) return res.sendFile(pub);
   if (resolveFile(SITE_FULL, urlPath)) {
@@ -160,7 +166,7 @@ function send404(res, member) {
 }
 
 app.listen(config.port, () => {
-  console.log(`[blackcard-backend] listening on http://localhost:${config.port}`);
-  console.log(`[blackcard-backend] serving: public=${path.basename(SITE)}  member=${path.basename(SITE_FULL)}`);
-  console.log(`[blackcard-backend] gate: guild ${config.guildId}, role ${config.requiredRoleId}`);
+  console.log(`[absorbed-flow-education] listening on http://localhost:${config.port}`);
+  console.log(`[absorbed-flow-education] serving: public=${path.basename(SITE)}  member=${path.basename(SITE_FULL)}`);
+  console.log(`[absorbed-flow-education] gate: guild ${config.guildId}, role ${config.requiredRoleId}`);
 });

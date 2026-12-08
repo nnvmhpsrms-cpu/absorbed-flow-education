@@ -137,16 +137,16 @@ app.get(/.*/, (req, res) => {
   const member = !!readSession(req);
   const urlPath = req.path;
 
+  // "/" is the landing page (site/welcome) for everyone, members included.
+  if (urlPath === "/") {
+    const landing = resolveFile(SITE, "/welcome/");
+    if (landing) return res.sendFile(landing);
+  }
+
   if (member) {
     const f = resolveFile(SITE_FULL, urlPath) || resolveFile(SITE, urlPath);
     if (f) return res.sendFile(f);
     return send404(res, member);
-  }
-
-  // Not a member: "/" is the landing page (site/welcome), the first thing visitors see.
-  if (urlPath === "/") {
-    const landing = resolveFile(SITE, "/welcome/");
-    if (landing) return res.sendFile(landing);
   }
 
   // Public pages are allowed; member-only pages bounce to /signin.

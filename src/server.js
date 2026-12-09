@@ -146,6 +146,8 @@ app.get(/.*/, (req, res) => {
 
   if (member) {
     const f = resolveFile(SITE_FULL, urlPath) || resolveFile(SITE, urlPath);
+    // the menu's 3D libraries (three.js is 1.3 MB) rarely change: let the browser keep them for a day
+    if (f && urlPath.startsWith("/menu/vendor/")) return res.sendFile(f, { maxAge: "1d" });
     if (f) return res.sendFile(f);
     return send404(res, member);
   }

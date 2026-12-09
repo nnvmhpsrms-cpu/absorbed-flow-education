@@ -174,13 +174,30 @@
   }
   #replay.on { opacity: 1; pointer-events: auto; }
   #replay { display: none !important; }   /* testing aid only: hidden on the live site */
+
+  /* Sign out: a small glass pill, top right, shown once the menu is up */
+  #signout {
+    position: fixed; top: 20px; right: 20px; z-index: 20;
+    display: inline-flex; align-items: center; gap: 7px;
+    font: 500 13px "DM Sans", system-ui, sans-serif; color: #4a4d55; text-decoration: none;
+    background: rgba(255, 255, 255, .55); border: 1px solid rgba(17, 17, 17, .08); border-radius: 999px;
+    padding: 8px 15px 8px 12px;
+    -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 6px 18px -8px rgba(30, 40, 80, .18);
+    opacity: 0; pointer-events: none; transition: opacity .5s ease, background .2s, color .2s;
+  }
+  #signout.on { opacity: 1; pointer-events: auto; }
+  #signout:hover { background: rgba(255, 255, 255, .85); color: #111; }
+  #signout:focus-visible { outline: 2px solid #3a5bd9; outline-offset: 2px; }
+  #signout svg { width: 15px; height: 15px; }
 </style>
 <style>
   /* safety net: show the site if the intro can't start */
   .no-intro #intro { display: none !important; }
   .no-intro #site { opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; }
+  .no-intro #signout { opacity: 1; pointer-events: auto; }
 </style>
-<noscript><style>#intro { display: none; } #site { opacity: 1; pointer-events: auto; }</style></noscript>
+<noscript><style>#intro { display: none; } #site { opacity: 1; pointer-events: auto; } #signout { opacity: 1; pointer-events: auto; }</style></noscript>
 <script>
   // If the intro hasn't started within 4 seconds (a file failed to load, very slow network,
   // blocked by a network filter), skip it and show the site instead of a blank white page.
@@ -232,6 +249,10 @@
 </main>
 
 <button id="replay" type="button">Replay intro</button>
+<a id="signout" href="/api/auth/logout">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+  Sign out
+</a>
 
 <script type="module">
 /*
@@ -599,6 +620,9 @@ for (const el of choiceEls) {
 const pageTitle = document.getElementById("page-title");
 const pageNote = document.getElementById("page-note");
 const PAGES = { study: "FLOWSTUDY.", journal: "FLOWJOURNAL." };
+const signout = document.getElementById("signout");
+// signing out: play the full intro again next time they sign in
+signout.addEventListener("click", () => { try { sessionStorage.removeItem("absorbed-intro-seen"); } catch {} });
 const LINKS = { study: "/path" };   // panes that open a real page on the site (no link = placeholder page)
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -616,6 +640,7 @@ function showPlainMenu() {
   site.dataset.view = "menu";
   site.style.opacity = 1; site.style.visibility = "visible";
   site.classList.add("on");
+  signout.classList.add("on");
 }
 let backToMenu = showPlainMenu;   // replaced by the 3D version when WebGL is available
 site.addEventListener("click", (e) => {
@@ -1082,6 +1107,7 @@ if (!renderer) {
     phase = "menu";
     intro.classList.add("live");
     replay.classList.add("on");
+    signout.classList.add("on");
     markSeen();
     for (const href of Object.values(LINKS)) {
       if (document.querySelector(`link[rel=prefetch][href="${href}"]`)) continue;
@@ -1171,6 +1197,7 @@ if (!renderer) {
     phase = "diving";
     intro.classList.remove("live");
     replay.classList.remove("on");
+    signout.classList.remove("on");
     nav.hover = null;
     nav.target = kind;
     nav.dir = 1;
@@ -1243,6 +1270,7 @@ if (!renderer) {
     gsap.set(site, { autoAlpha: 0 });
     site.classList.remove("on");
     replay.classList.remove("on");
+    signout.classList.remove("on");
 
     tl = gsap.timeline({ delay: instant ? 0 : ENTRY.delay });
 
